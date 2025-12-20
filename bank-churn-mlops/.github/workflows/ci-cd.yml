@@ -21,19 +21,29 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
 
+      # ✅ DEBUG: on affiche l’arborescence pour confirmer où est requirements.txt
+      - name: Debug - list files
+        run: |
+          pwd
+          ls -la
+          echo "---- bank-churn-mlops ----"
+          ls -la bank-churn-mlops || true
+
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
-          python-version: '3.10'
+          python-version: "3.10"
 
       - name: Install dependencies
         run: |
+          cd bank-churn-mlops
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install pytest pytest-cov
 
       - name: Run tests
         run: |
+          cd bank-churn-mlops
           pytest tests/ -v --cov=app --cov-report=term
 
   build-and-deploy:
@@ -62,7 +72,8 @@ jobs:
           docker build \
             -t ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ github.sha }} \
             -t ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:latest \
-            .
+            -f bank-churn-mlops/Dockerfile \
+            bank-churn-mlops
 
           docker push ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}
           docker push ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:latest
