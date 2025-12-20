@@ -21,13 +21,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
 
-      # 🔍 DEBUG (à garder 1 run si tu veux)
-      - name: Show files
+      # ✅ Debug: vérifier l’arborescence sur le runner
+      - name: Show repo tree
         run: |
           pwd
           ls -la
-          ls -la bank-churn-mlops
-          find . -name requirements.txt
+          ls -la bank-churn-mlops || true
+          find . -maxdepth 3 -name "requirements.txt" -print
 
       - name: Set up Python
         uses: actions/setup-python@v4
@@ -42,9 +42,7 @@ jobs:
 
       - name: Run tests
         run: |
-          pytest bank-churn-mlops/tests/ -v \
-            --cov=bank-churn-mlops/app \
-            --cov-report=term
+          pytest bank-churn-mlops/tests/ -v --cov=bank-churn-mlops/app --cov-report=term
 
   build-and-deploy:
     needs: test
@@ -69,6 +67,7 @@ jobs:
 
       - name: Build and push Docker image
         run: |
+          echo "🔨 Build image..."
           docker build \
             -t ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ github.sha }} \
             -f bank-churn-mlops/Dockerfile \
@@ -77,6 +76,7 @@ jobs:
           docker tag ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ github.sha }} \
                     ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:latest
 
+          echo "🚀 Push..."
           docker push ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}
           docker push ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:latest
 
@@ -96,4 +96,7 @@ jobs:
             --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
             --query properties.configuration.ingress.fqdn -o tsv)
 
-          curl -f https://$APP_URL/health
+          echo "Application deployed at: https://$APP_URL"
+          sleep 30
+          curl -f https://$APP_URL/health || exit 1
+          echo "Deployment successful!"
